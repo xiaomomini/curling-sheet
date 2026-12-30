@@ -1,61 +1,133 @@
-// config.js — palette, sheet geometry (1280x720 logical), physics constants.
+// config.js — palette, geometry, physics constants, teams, weights
+
 export const W = 1280;
 export const H = 720;
 
-export const COLORS = {
-  surround: "#0e241e", surroundEdge: "#0a1a16",
-  apron: "#14352b", lamp: "#ffb86b", lampGlow: "rgba(255,184,107,0.16)",
-  ice: "#eaf4fb", iceEdge: "#cfe6f4", iceShadow: "#d7ecf8",
-  lineBlue: "#305f9e", lineRed: "#c53a3a",
-  ringBlue: "#2f6ab8", ringRed: "#d23b3b", ringWhite: "#f7fcff", ringButton: "#2f6ab8",
-  redStone: "#d63a32", redDark: "#a8231f", redLight: "#ff7a6e",
-  blueStone: "#2f6ab8", blueDark: "#1e4a82", blueLight: "#6fa8e8",
-  handle: "#f2d38a", wood: "#8a5a33",
-  panel: "rgba(10,24,32,0.92)", panelLight: "#17384a", ink: "#eef6fb",
-  gold: "#ffc766", faint: "#9fc3d8",
+export const PALETTE = {
+  pine: "#16301f",
+  pineDark: "#0c1d13",
+  ice: "#dce9ee",
+  iceDeep: "#b9d3dd",
+  iceSheen: "#f4fbff",
+  lineRed: "#b3272f",
+  lineBlue: "#234b8f",
+  hog: "#8f9aa3",
+  centre: "#5d7480",
+  red: "#d23b3b",
+  redDark: "#8f1f1f",
+  blue: "#2f6fd0",
+  blueDark: "#173f86",
+  stone: "#9aa3ad",
+  stoneDark: "#5c646d",
+  stoneLight: "#cfd6dc",
+  gold: "#ffc95a",
+  brush: "#b8f6ff",
+  brushWarm: "#fff2c4",
+  ink: "#0b1410",
+  panel: "rgba(9,22,16,0.86)",
+  panelEdge: "rgba(255,220,150,0.35)",
+  text: "#f2f6f3",
+  dim: "#9fb3aa",
 };
 
+// --- Sheet geometry (logical 1280x720, sheet vertical, house at TOP) ---
 export const SHEET = {
-  left: 352, right: 928, top: 44, bottom: 702, // ice surface
+  x0: 352,
+  x1: 928,
+  y0: 44,
+  y1: 702,
   cx: 640,
-  hackY: 648,          // delivery hack line (bottom)
-  hogY: 500,           // hog line
-  backY: 142,          // back line (beyond = out)
-  buttonY: 248,        // centre of house
+  buttonY: 248,
+  hogY: 500,
+  backY: 142,
+  hackY: 648,
   teeY: 248,
-  sideMargin: 16,
 };
-export const HOUSE = { outer: 108, red: 80, white2: 54, red2: 30, button: 11 };
-export const STONE_R = 26;
-export const TOTAL_ENDS = 8, STONES_PER_TEAM = 4;
 
+export const RINGS = [
+  { r: 108, fill: "#2a5fb8", stroke: "rgba(255,255,255,0.55)" },
+  { r: 80, fill: "#e8eef2", stroke: "rgba(0,0,0,0.15)" },
+  { r: 54, fill: "#c6393f", stroke: "rgba(255,255,255,0.5)" },
+  { r: 30, fill: "#f1f5f7", stroke: "rgba(0,0,0,0.15)" },
+  { r: 11, fill: "#2a5fb8", stroke: "rgba(255,255,255,0.6)" },
+];
+
+export const STONE_RADIUS = 26;
+
+// --- Physics ---
 export const PHYS = {
-  friction: 36,          // px/s^2 linear decel at rest weight
-  sweepFrictionMul: 0.58,
-  curlAccel: 5.2,        // px/s^2, scaled by speed ratio (see ice-physics)
-  sweepCurlMul: 0.68,
-  restitution: 0.92,     // collision energy kept
-  stoneFrictionMul: 0.98,
+  // linear deceleration in px/s^2; tuned so a DRAW (~175 px/s) travels the
+  // ~404 px from the hack (y=652) to the button (y=248): d = v^2 / (2a)
+  friction: 37.5,
+  sweepFrictionFactor: 0.6, // 40% less deceleration while sweeping
+  curlAccel: 8.0, // lateral accel scale at low speed
+  curlRefSpeed: 180, // speed at which curl is at reference strength
+  sweepCurlFactor: 0.7, // 30% less curl while sweeping
+  curlMin: 0.22,
+  curlMax: 1.35,
   stopSpeed: 3,
+  restitution: 0.9,
+  maxSpeed: 340,
+  hackBack: 42, // stone centre sits this far behind hackY (pulled back)
+  aimLen: 250,
 };
-export const WEIGHTS = {
-  guard:   { label: "GUARD",   speed: 118 },
-  draw:    { label: "DRAW",    speed: 172 },
-  takeout: { label: "TAKEOUT", speed: 212 },
-  peel:    { label: "PEEL",    speed: 248 },
+
+// Drag distance 0..220 px -> launch speed 110..300 px/s
+export const CHARGE = {
+  minDrag: 0,
+  maxDrag: 220,
+  minSpeed: 110,
+  maxSpeed: 300,
 };
+
+export const WEIGHTS = [
+  { name: "GUARD", speed: 118, drag: 22 },
+  { name: "DRAW", speed: 175, drag: 106 },
+  { name: "TAKEOUT", speed: 236, drag: 170 },
+  { name: "PEEL", speed: 300, drag: 220 },
+];
+
 export const TEAMS = {
-  RED:  { name: "RED", club: "LAMPLIGHT CC", color: COLORS.redStone },
-  BLUE: { name: "BLUE", club: "NORTH BOARDS CC", color: COLORS.blueStone },
+  RED: { key: "RED", name: "LAMPLIGHT CC", color: PALETTE.red, dark: PALETTE.redDark, ring: "#e8574f" },
+  BLUE: { key: "BLUE", name: "NORTH BOARDS CC", color: PALETTE.blue, dark: PALETTE.blueDark, ring: "#4b8be6" },
 };
-export function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-export function lerp(a, b, t) { return a + (b - a) * t; }
-export function dist(ax, ay, bx, by) { return Math.hypot(bx - ax, by - ay); }
-// Deterministic RNG for staged / AI shots.
+
+export const RULES = {
+  ends: 8,
+  stonesPerTeam: 4,
+  stonesPerEnd: 8,
+  extraEnds: 8,
+};
+
+export const TITLE = "curling-sheet";
+export const SUBTITLE = "a late-night league on ice";
+
+// seeded RNG (mulberry32)
 export function makeRng(seed) {
-  let s = (seed >>> 0) || 1;
+  let a = (seed >>> 0) || 1;
   return function () {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+export function clamp(v, a, b) {
+  return v < a ? a : v > b ? b : v;
+}
+
+export function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+export function dragToSpeed(drag) {
+  const t = clamp((drag - CHARGE.minDrag) / (CHARGE.maxDrag - CHARGE.minDrag), 0, 1);
+  return lerp(CHARGE.minSpeed, CHARGE.maxSpeed, t);
+}
+
+export function speedToDrag(speed) {
+  const t = clamp((speed - CHARGE.minSpeed) / (CHARGE.maxSpeed - CHARGE.minSpeed), 0, 1);
+  return lerp(CHARGE.minDrag, CHARGE.maxDrag, t);
 }

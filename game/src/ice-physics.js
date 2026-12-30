@@ -1,60 +1,92 @@
-// ice-physics.js — single stone motion: friction, curl, sweeping. Pure, headless-testable.
-import { PHYS, clamp } from "./config.js";
+// ice-physics.js — stone motion: launch, stepStone friction/curl/sweep, rollout
+import { PHYS, SHEET, STONE_RADIUS, clamp } from "./config.js";
 
-export function speedOf(s) { return Math.hypot(s.vx, s.vy); }
-
-export function launch(stone, speed, aimX, fromX, fromY, curlDir) {
-  // Aim at aimX at the button's height; launch straight towards that line.
-  const dy = fromY - 248; // distance hack->button height (approx, config-independent here use dy below)
-  const dx = aimX - fromX;
-  const d = Math.hypot(dx, dy) || 1;
-  const ux = dx / d, uy = -dy / d;
-  stone.x = fromX; stone.y = fromY;
-  stone.vx = ux * speed; stone.vy = uy * speed;
-  stone.v0 = speed; stone.curlDir = curlDir || 1;
-  stone.moving = true; stone.travelled = 0; stone.state = "running";
-  return stone;
+export function launchStone(stone, speed, angleRad, curlDir) {
+  stone.vx = Math.sin(angleRad) * speed;
+  stone.vy = -Math.cos(angleRad) * speed;
+  stone.curlDir = curlDir || 1;
+  stone.moving = true;
+  stone.swept = false;
+  stone.travel = 0;
+  stone.age = 0;
 }
 
-// Advance one stone by dt. sweeping: friction + curl reduced.
-// Curl acceleration grows slightly as the stone slows (real curl), but is
-// proportional to speed so fast takeouts curl far less than slow draws.
-export function stepStone(s, dt, sweeping) {
-  if (!s.moving) return;
-  let sp = speedOf(s);
-  if (sp < PHYS.stopSpeed) { s.vx = 0; s.vy = 0; s.moving = false; s.state = "rest"; return; }
-  const ux = s.vx / sp, uy = s.vy / sp;
-  const ratio = clamp(sp / Math.max(40, s.v0 || sp), 0, 1);
-  // perpendicular (lateral) curl
-  const curlBase = PHYS.curlAccel * (0.35 + 0.85 * (1 - ratio) + 0.45 * ratio);
-  const curlAcc = (s.curlDir || 1) * curlBase * (sweeping ? PHYS.sweepCurlMul : 1) * Math.min(1, sp / 90);
-  // lateral direction: perpendicular to velocity, biased to +x for upward stones
-  const px = -uy, py = ux;
-  const sign = px >= 0 ? 1 : -1;
-  s.vx += sign * Math.abs(px) * curlAcc * dt + px * (curlAcc * 0.15) * dt;
-  s.vy += py * dt * 0; // curl kept purely lateral (x) for readable top-down play
-  s.vx = clamp(s.vx, -260, 260);
-  // friction along velocity
-  sp = speedOf(s);
-  const fric = PHYS.friction * (sweeping ? PHYS.sweepFrictionMul : 1);
-  let nsp = sp - fric * dt;
-  if (nsp <= 0) {
-    const f = nsp; // cross zero this step: place at rest
-    s.x += (s.vx / sp) * (sp * sp) / (2 * fric || 1) * (sp > 0 ? 1 : 0);
-    s.y += (s.vy / sp) * (sp * sp) / (2 * fric || 1) * (sp > 0 ? 1 : 0);
-    s.vx = 0; s.vy = 0; s.moving = false; s.state = "rest"; return;
+// Curl strength: slow stones curl more, fast stones nearly straight.
+export function curlFactor(speed) {
+  const t = clamp(speed / PHYS.curlRefSpeed, 0, 2.2);
+  // at low speed -> near curlMax, at high speed -> near curlMin
+  const k = PHYS.curlMax - (PHYS.curlMax - PHYS.curlMin) * clamp(t, 0, 1.6) / 1.6;
+  return k;
+}
+
+// One fixed-step update of a single stone. `sweeping` reduces friction & curl.
+export function stepStone(stone, dt, sweeping) {
+  if (!stone.moving) return;
+  let speed = Math.hypot(stone.vx, stone.vy);
+  if (speed < PHYS.stopSpeed) {
+    stone.vx = 0;
+    stone.vy = 0;
+    stone.moving = false;
+    return;
   }
-  const k = nsp / sp;
-  s.vx *= k; s.vy *= k;
-  s.x += s.vx * dt; s.y += s.vy * dt;
-  s.travelled = (s.travelled || 0) + sp * dt;
+  const fr = sweeping ? PHYS.friction * PHYS.sweepFrictionFactor : PHYS.friction;
+  const newSpeed = Math.max(0, speed - fr * dt);
+  let ux = stone.vx / speed;
+  let uy = stone.vy / speed;
+
+  // lateral acceleration perpendicular to velocity, scaled by remaining speed
+  if (stone.curlDir) {
+    const cf = curlFactor(speed) * (sweeping ? PHYS.sweepCurlFactor : 1);
+    const aLat = PHYS.curlAccel * cf * clamp(speed / PHYS.curlRefSpeed, 0, 1.25);
+    // perpendicular (right of travel for +1)
+    const px = -uy;
+    const py = ux;
+    const sign = stone.curlDir >= 0 ? 1 : -1;
+    ux += px * sign * (aLat / Math.max(speed, 20)) * dt;
+    uy += py * sign * (aLat / Math.max(speed, 20)) * dt;
+    const n = Math.hypot(ux, uy) || 1;
+    ux /= n;
+    uy /= n;
+  }
+
+  stone.vx = ux * newSpeed;
+  stone.vy = uy * newSpeed;
+  const dx = stone.vx * dt;
+  const dy = stone.vy * dt;
+  stone.x += dx;
+  stone.y += dy;
+  stone.travel = (stone.travel || 0) + Math.hypot(dx, dy);
+  stone.age = (stone.age || 0) + dt;
+
+  if (newSpeed < PHYS.stopSpeed) {
+    stone.vx = 0;
+    stone.vy = 0;
+    stone.moving = false;
+  }
 }
 
-// Headless rollout of a launched stone (no other stones) — used by AI + tests.
-export function rollout(x, y, speed, aimX, curlDir, sweeping, dt = 1 / 60, maxT = 14) {
-  const s = { x, y, vx: 0, vy: 0, v0: speed, curlDir, moving: true, travelled: 0 };
-  launch(s, speed, aimX, x, y, curlDir);
+// Predict where a stone launched at (speed, angle, curlDir) comes to rest.
+// Headless rollout used for the aim-line hint and AI short-check.
+export function rollout(startX, startY, speed, angleRad, curlDir, opts = {}) {
+  const st = { x: startX, y: startY, vx: 0, vy: 0, curlDir, team: opts.team };
+  launchStone(st, speed, angleRad, curlDir);
+  const dt = opts.dt || 1 / 60;
+  const maxT = opts.maxT || 14;
   let t = 0;
-  while (s.moving && t < maxT) { stepStone(s, dt, sweeping); t += dt; }
-  return { x: s.x, y: s.y, travelled: s.travelled, time: t };
+  let swept = opts.sweep || false;
+  while (st.moving && t < maxT) {
+    stepStone(st, dt, swept);
+    t += dt;
+    if (st.y < SHEET.backY || st.x < SHEET.x0 || st.x > SHEET.x1) break;
+  }
+  return { x: st.x, y: st.y, travel: st.travel, path: opts.path, stopped: !st.moving };
 }
+
+// Estimate remaining travel distance for a moving stone under current conditions.
+export function remainingTravel(stone, sweeping) {
+  const speed = Math.hypot(stone.vx, stone.vy);
+  const fr = sweeping ? PHYS.friction * PHYS.sweepFrictionFactor : PHYS.friction;
+  return (speed * speed) / (2 * fr);
+}
+
+export { STONE_RADIUS };
