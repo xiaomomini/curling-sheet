@@ -29,12 +29,10 @@ for (let i = 0; i < 420; i++) {
   });
 }
 const LAMPS = [
-  { x: 250, y: 130 },
-  { x: 250, y: 360 },
-  { x: 250, y: 590 },
-  { x: 1030, y: 130 },
-  { x: 1030, y: 360 },
-  { x: 1030, y: 590 },
+  { x: 150, y: 250 },
+  { x: 150, y: 520 },
+  { x: 1130, y: 250 },
+  { x: 1130, y: 520 },
 ];
 
 export function drawRink(ctx, t = 0) {
@@ -62,24 +60,24 @@ export function drawRink(ctx, t = 0) {
   // warm lamp glow pools along the sides
   for (const l of LAMPS) {
     const flicker = 0.92 + 0.08 * Math.sin(t * 2.1 + l.x * 0.01 + l.y * 0.02);
-    const rg = ctx.createRadialGradient(l.x, l.y, 4, l.x, l.y, 150);
-    rg.addColorStop(0, `rgba(255,206,120,${0.42 * flicker})`);
-    rg.addColorStop(0.35, `rgba(255,170,80,${0.18 * flicker})`);
+    const rg = ctx.createRadialGradient(l.x, l.y, 3, l.x, l.y, 90);
+    rg.addColorStop(0, `rgba(255,206,120,${0.25 * flicker})`);
+    rg.addColorStop(0.35, `rgba(255,170,80,${0.1 * flicker})`);
     rg.addColorStop(1, "rgba(255,170,80,0)");
     ctx.fillStyle = rg;
-    ctx.fillRect(l.x - 150, l.y - 150, 300, 300);
+    ctx.fillRect(l.x - 90, l.y - 90, 180, 180);
     // lamp fixture
     ctx.fillStyle = "#2b1a0e";
     ctx.beginPath();
-    ctx.arc(l.x, l.y, 15, 0, Math.PI * 2);
+    ctx.arc(l.x, l.y, 10, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = `rgba(255,224,160,${0.75 * flicker})`;
+    ctx.fillStyle = `rgba(255,224,160,${0.6 * flicker})`;
     ctx.beginPath();
-    ctx.arc(l.x, l.y, 9, 0, Math.PI * 2);
+    ctx.arc(l.x, l.y, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#ffe9b8";
     ctx.beginPath();
-    ctx.arc(l.x, l.y, 4, 0, Math.PI * 2);
+    ctx.arc(l.x, l.y, 3, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -93,7 +91,7 @@ export function drawRink(ctx, t = 0) {
   // side boards signage
   drawBoardSign(ctx, "LAMPLIGHT CC", SHEET.x0 - 11, 470, -Math.PI / 2, PALETTE.red);
   drawBoardSign(ctx, "NORTH BOARDS CC", SHEET.x1 + 11, 470, Math.PI / 2, PALETTE.blue);
-  drawBoardSign(ctx, "LATE NIGHT LEAGUE", SHEET.cx, SHEET.y1 + 12, 0, PALETTE.gold);
+  drawBoardSign(ctx, "LATE NIGHT LEAGUE", SHEET.cx, 33, 0, PALETTE.gold);
 
   // ice
   ctx.save();
@@ -248,34 +246,35 @@ export function drawStone(ctx, s, opts = {}) {
   ctx.save();
   ctx.globalAlpha = alpha;
   // shadow (offset down-right, light from upper left)
-  ctx.fillStyle = "rgba(8,20,18,0.35)";
+  ctx.fillStyle = "rgba(8,20,18,0.45)";
   ctx.beginPath();
-  ctx.ellipse(s.x + 5, s.y + 7, r + 2, r * 0.92, 0, 0, Math.PI * 2);
+  ctx.ellipse(s.x + 6, s.y + 8, r + 2, r * 0.92, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // granite body
   const g = ctx.createRadialGradient(s.x - 9, s.y - 10, 3, s.x, s.y, r);
   g.addColorStop(0, PALETTE.stoneLight);
   g.addColorStop(0.55, PALETTE.stone);
-  g.addColorStop(1, PALETTE.stoneDark);
+  g.addColorStop(0.82, PALETTE.stoneLight);
+  g.addColorStop(1, PALETTE.stoneLight);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(30,38,44,0.75)";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(24,32,38,0.9)";
   ctx.stroke();
 
   // coloured top ring
-  const gg = ctx.createRadialGradient(s.x - 5, s.y - 6, 2, s.x, s.y, r * 0.72);
+  const gg = ctx.createRadialGradient(s.x - 5, s.y - 6, 2, s.x, s.y, r * 0.8);
   gg.addColorStop(0, team.ring);
   gg.addColorStop(1, team.dark);
   ctx.fillStyle = gg;
   ctx.beginPath();
-  ctx.arc(s.x, s.y, r * 0.72, 0, Math.PI * 2);
+  ctx.arc(s.x, s.y, r * 0.8, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
   ctx.stroke();
 
   // handle / emblem in the middle
@@ -326,11 +325,23 @@ export function drawTrail(ctx, stone) {
   const tr = stone.trail;
   if (!tr || tr.length === 0) return;
   ctx.save();
+  // continuous pale-cyan centre line connecting consecutive trail points
+  ctx.strokeStyle = "rgba(184,246,255,0.35)";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (let i = 0; i < tr.length; i++) {
+    const p = tr[i];
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
   // warm glow pass
   for (let i = 0; i < tr.length; i++) {
     const p = tr[i];
     const a = clamp(p.alpha, 0, 1);
-    const len = 15;
+    const len = 20;
     const dx = Math.cos(p.angle) * len;
     const dy = Math.sin(p.angle) * len;
     // glow
@@ -342,7 +353,7 @@ export function drawTrail(ctx, stone) {
     ctx.lineTo(p.x + dx, p.y + dy);
     ctx.stroke();
     // bright stroke
-    ctx.strokeStyle = i % 2 === 0 ? `rgba(184,246,255,${0.95 * a})` : `rgba(255,246,214,${0.9 * a})`;
+    ctx.strokeStyle = i % 2 === 0 ? `rgba(184,246,255,${1.0 * a})` : `rgba(255,246,214,${1.0 * a})`;
     ctx.lineWidth = i % 2 === 0 ? 5 : 4;
     ctx.beginPath();
     ctx.moveTo(p.x - dx, p.y - dy);
@@ -353,7 +364,7 @@ export function drawTrail(ctx, stone) {
       const dir = p.travel ?? p.angle;
       const hx = Math.cos(dir);
       const hy = Math.sin(dir);
-      const w = 10;
+      const w = 13;
       ctx.strokeStyle = `rgba(255,255,255,${0.85 * a})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -372,8 +383,8 @@ export function drawBrooms(ctx, stone, phase) {
   for (const p of poses) {
     ctx.save();
     // handle
-    ctx.strokeStyle = "#8a5a2c";
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#c98a45";
+    ctx.lineWidth = 7;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
@@ -390,8 +401,15 @@ export function drawBrooms(ctx, stone, phase) {
     ctx.translate(p.x, p.y);
     ctx.rotate(p.sweepAngle + Math.PI / 2);
     const wob = p.stroke * 6;
+    const glow = ctx.createRadialGradient(0, wob + 2, 2, 0, wob + 2, 42);
+    glow.addColorStop(0, "rgba(255,255,255,0.5)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(0, wob + 2, 42, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = "#d9c69a";
-    roundRect(ctx, -24, -7 + wob, 48, 12, 4);
+    roundRect(ctx, -34, -8 + wob, 68, 16, 5);
     ctx.fill();
     ctx.strokeStyle = "#6a4a22";
     ctx.lineWidth = 2;
@@ -399,10 +417,10 @@ export function drawBrooms(ctx, stone, phase) {
     // bristle lines
     ctx.strokeStyle = "rgba(110,80,40,0.65)";
     ctx.lineWidth = 1.5;
-    for (let i = -18; i <= 18; i += 6) {
+    for (let i = -26; i <= 26; i += 8) {
       ctx.beginPath();
-      ctx.moveTo(i, -7 + wob);
-      ctx.lineTo(i, 5 + wob);
+      ctx.moveTo(i, -8 + wob);
+      ctx.lineTo(i, 8 + wob);
       ctx.stroke();
     }
     // scrub sparks/ice dust
@@ -544,11 +562,11 @@ export function drawWeightMeter(ctx, drag, speed) {
   const v = clamp(drag / 220, 0, 1);
   ctx.save();
   // panel
-  ctx.fillStyle = "rgba(8,20,15,0.78)";
+  ctx.fillStyle = "rgba(8,20,15,0.96)";
   roundRect(ctx, x0 - 26, y0 - 44, 112, h + 92, 12);
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,210,140,0.35)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 3;
   ctx.stroke();
 
   ctx.fillStyle = PALETTE.gold;

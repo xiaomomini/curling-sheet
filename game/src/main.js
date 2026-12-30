@@ -1,16 +1,7 @@
 // main.js — boot, fixed-step loop, input -> match state, screen wiring, render
-import {
-  W,
-  H,
-  SHEET,
-  CHARGE,
-  TITLE,
-  dragToSpeed,
-  clamp,
-  makeRng,
-} from "./config.js";
+import { SHEET, CHARGE, dragToSpeed, speedToDrag, clamp } from "./config.js";
 import { launchStone } from "./ice-physics.js";
-import { stepAll, anyMoving, isInHouse } from "./stones.js";
+import { stepAll, anyMoving } from "./stones.js";
 import {
   createMatch,
   beginMatch,
@@ -64,10 +55,8 @@ let lastTs = 0;
 let running = true;
 
 // buttons for title / match-over clicks
-const START_BTN = { id: "start", label: "START MATCH", x: 206, y: 292, w: 300, h: 62 };
+const START_BTN = { id: "start", label: "START MATCH", x: 180, y: 420, w: 240, h: 54 };
 const AGAIN_BTN = { id: "again", label: "PLAY AGAIN", x: 490, y: 482, w: 300, h: 64 };
-
-const shotRng = makeRng(seedParam * 977 + 13);
 
 function resetToTitle() {
   const seed = shotParam ? seedParam : Math.floor(Math.random() * 1e9) + 1;
@@ -172,6 +161,9 @@ function step(dt) {
     return;
   }
   if (m.phase !== "summary") updateToastLocal(dt);
+  if (m.phase === "aim") {
+    for (const s of m.stones) fadeTrail(s, dt, false);
+  }
   // AI think beat
   if (m.phase === "aim" && currentThrower(m) === "BLUE" && !m.thinking) {
     startAIShot();
@@ -215,7 +207,7 @@ function updateToastLocal(dt) {
 }
 
 function handleTitleInput() {
-  const click = input.mouse.pressed && hit(input.mouse, START_BTN);
+  const click = input.mouse.pressed;
   if (click || input.press.enter) startPlay();
 }
 
@@ -361,13 +353,8 @@ function render() {
   drawPlayScene(t);
   drawScoreboard(ctx, m);
   drawStatus(ctx, m, t);
-  if (m.phase === "aim" && currentThrower(m) === "RED") {
-    const drag = m.dragging ? m.chargeDrag : m.chargeDrag || 0;
-    const speed = dragToSpeed(drag);
-    drawWeightMeter(ctx, drag, speed);
-  }
   if (m.thinking && m.phase === "aim") {
-    const pul = 0.55 + 0.45 * Math.sin(t * 6);
+    const pul = 0.78 + 0.22 * Math.sin(t * 6);
     const stone = m.delivering && m.delivering.stone;
     const bx = 640;
     const by = 588;
@@ -465,11 +452,28 @@ function drawPlayScene(t) {
     ctx.fillText("HOLD MOUSE OR SPACE TO SWEEP", 640, 672);
     ctx.restore();
   }
+
+  // weight meter stays visible in aim and during RED/staged sliding frames
+  if (m.phase === "aim" && currentThrower(m) === "RED") {
+    const drag = m.dragging ? m.chargeDrag : m.chargeDrag || 0;
+    drawWeightMeter(ctx, drag, dragToSpeed(drag));
+  } else if (m.phase === "sliding" && m.chargeDrag != null && m.chargeDrag > 0) {
+    drawWeightMeter(ctx, m.chargeDrag, dragToSpeed(m.chargeDrag));
+  } else if (m.phase === "sliding" && m.lastShotSpeed != null && runningStone() && runningStone().team === "RED") {
+    const drag = speedToDrag(m.lastShotSpeed);
+    drawWeightMeter(ctx, drag, m.lastShotSpeed);
+  }
 }
 
 function drawTitleScene(t) {
+  const deco = [
+    { team: "RED", x: 606, y: 236 },
+    { team: "BLUE", x: 660, y: 214 },
+    { team: "BLUE", x: 612, y: 286 },
+    { team: "RED", x: 676, y: 268 },
+  ];
+  for (const s of deco) drawStone(ctx, { ...s, inPlay: true }, { t });
   drawTitle(ctx, t, input.mouse);
-  drawControlsStrip(ctx);
 }
 
 // ---------- loop ----------
@@ -526,14 +530,13 @@ function updateExposed() {
 }
 window.__game = exposed;
 
+window.addEventListener("pointerdown", () => sound.unlock());
+
 window.addEventListener("keydown", (ev) => {
   if (ev.key === "m" || ev.key === "M") {
     sound.unlock();
     sound.toggleMute();
     setToast(m, sound.isMuted() ? "SOUND OFF" : "SOUND ON", "NEUTRAL", 1.0);
-  }
-  if (ev.key === "p" || ev.key === "P" || ev.key === "Escape") {
-    if (m.screen === "play") m.paused = !m.paused;
   }
   if (ev.key === "Enter") sound.unlock();
   sound.unlock();

@@ -2,7 +2,7 @@
 // Every frame is a real computed state: scripted deliveries are launched with
 // the real physics, stepped (including collisions, sweeping and trails) and
 // scored by the real match/stones modules.
-import { SHEET, PHYS, clamp } from "./config.js";
+import { SHEET, PHYS, clamp, speedToDrag } from "./config.js";
 import { launchStone } from "./ice-physics.js";
 import { makeStone, stepAll, anyMoving } from "./stones.js";
 import {
@@ -233,11 +233,6 @@ function playBaseHammerBlue(m) {
   );
 }
 
-function setupEnd3(m, scene) {
-  // end 3: RED has hammer -> throw order B,R,B,R,B,R,B,R
-  m.phase = "aim";
-}
-
 function stageSweep(m, seed) {
   playBaseHammerRed(m);
   m.end = 3;
@@ -261,6 +256,7 @@ function stageSweep(m, seed) {
   const team = currentThrower(m);
   const sol = solvePlacement(m.stones, team, 642, 238, -1, true);
   const out = runThrow(m, team, -1, sol.speed, sol.angle, { sweep: true, stopY: 350 });
+  if (out.mid) m.chargeDrag = speedToDrag(sol.speed);
   return {
     kind: "sweep",
     sweepPhase: out.t,
@@ -295,6 +291,7 @@ function stageSteal(m, seed) {
   const team = currentThrower(m);
   const sol = solvePlacement(m.stones, team, 632, 200, 1, true);
   const out = runThrow(m, team, 1, sol.speed, sol.angle, { sweep: true, stopY: 385 });
+  if (out.mid) m.chargeDrag = speedToDrag(sol.speed);
   return {
     kind: "steal",
     sweepPhase: out.t,

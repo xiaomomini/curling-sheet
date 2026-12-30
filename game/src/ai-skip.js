@@ -146,5 +146,5 @@ export function aiSweepDecision(stone, shot) {
   const targetY = shot.sweepTargetY;
   if (targetY === undefined) return false;
   // moving up the sheet: short means final y greater (closer to hack) than target
-  return noSweep.y > targetY + 10;
+  return noSweep.y > targetY + 2.5;
 }

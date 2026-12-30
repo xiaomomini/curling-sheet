@@ -32,8 +32,8 @@ export const PALETTE = {
 
 // --- Sheet geometry (logical 1280x720, sheet vertical, house at TOP) ---
 export const SHEET = {
-  x0: 352,
-  x1: 928,
+  x0: 300,
+  x1: 980,
   y0: 44,
   y1: 702,
   cx: 640,
@@ -45,8 +45,8 @@ export const SHEET = {
 };
 
 export const RINGS = [
-  { r: 108, fill: "#2a5fb8", stroke: "rgba(255,255,255,0.55)" },
-  { r: 80, fill: "#e8eef2", stroke: "rgba(0,0,0,0.15)" },
+  { r: 108, fill: "rgba(58,111,190,0.9)", stroke: "rgba(255,255,255,0.55)" },
+  { r: 80, fill: "#eef3f6", stroke: "rgba(0,0,0,0.15)" },
   { r: 54, fill: "#c6393f", stroke: "rgba(255,255,255,0.5)" },
   { r: 30, fill: "#f1f5f7", stroke: "rgba(0,0,0,0.15)" },
   { r: 11, fill: "#2a5fb8", stroke: "rgba(255,255,255,0.6)" },
